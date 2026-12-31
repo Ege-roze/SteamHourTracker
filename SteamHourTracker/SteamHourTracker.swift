@@ -29,7 +29,9 @@ struct Dashboard: View {
     var body: some View {
         #if NATIVE_IOS
         live.preferredColorScheme(.dark)
-            .sheet(isPresented: $nativeSheet) {
+            .sheet(isPresented: $nativeSheet, onDismiss: {
+                if steam.signingIn { steam.disconnect("Giriş iptal edildi.") }
+            }) {
                 SteamPanel(steam:steam,profile:sessions.tracker.profile) { game in
                     update { $0.tracker.merge([game]) }
                 }
@@ -54,9 +56,10 @@ struct Dashboard: View {
                 }
             }
             .onChange(of: phase) { _, next in
+                if next != .inactive || steam.signingIn {
+                    steam.setForeground(next == .active)
+                }
                 if next != .active {
-                    // Steam Guard may briefly take focus during sign-in.
-                    if steam.account != nil { steam.disconnect("Ön plan oturumu durdu. Yeniden bağlan.") }
                     update { $0.pauseAll() }
                     setNight(false)
                 } else { update { _ in } }
@@ -66,7 +69,7 @@ struct Dashboard: View {
                 if empty && night { setNight(false) }
             }
             .onDisappear {
-                steam.disconnect()
+                if !steam.signingIn { steam.disconnect() }
                 update { $0.pauseAll() }
                 setNight(false)
                 UIApplication.shared.isIdleTimerDisabled = false

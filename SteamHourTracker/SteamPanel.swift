@@ -1,5 +1,6 @@
 #if NATIVE_IOS
 import SwiftUI
+import SafariServices
 import CoreImage
 import CoreImage.CIFilterBuiltins
 
@@ -17,6 +18,7 @@ struct SteamPanel: View {
     @State private var message = ""
     @State private var task: Task<Void,Never>?
     @State private var warning = false
+    @State private var webLogin = false
 
     var body: some View {
         NavigationStack {
@@ -37,16 +39,18 @@ struct SteamPanel: View {
                         if let url = steam.qr {
                             QRCode(value:url).privacySensitive()
                         }
-                        if steam.codeType != nil {
-                            SecureField("5 karakterli kod",text:$code)
+                        if let type = steam.codeType {
+                            SecureField(type == 2 ? "E-posta kodu" : "Steam Guard kodu",text:$code)
                                 .textContentType(.oneTimeCode).autocorrectionDisabled()
-                            Button("Onayla") { steam.submit(code); code = "" }.disabled(code.isEmpty)
-                        } else { ProgressView() }
+                            Button("Kodu gönder") { steam.submit(code); code = "" }.disabled(code.isEmpty)
+                        }
+                        ProgressView("Steam yanıtı bekleniyor…")
                         Button("İptal",role:.cancel) { steam.disconnect(); code = "" }
                     } else if steam.canResume {
                         Button("Kayıtlı oturuma bağlan") {
                             steam.connect(.saved,expected:profile,remember:steam.hasSaved)
                         }
+                        webButton
                     } else {
                         credentials
                     }
@@ -73,6 +77,9 @@ struct SteamPanel: View {
                 }
             }
             .navigationTitle("Steam")
+            .sheet(isPresented:$webLogin) {
+                SteamWebLogin().ignoresSafeArea()
+            }
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) {
                     Button("Kapat") { dismiss() }
@@ -92,8 +99,17 @@ struct SteamPanel: View {
             task?.cancel()
             password = ""
             code = ""
-            if steam.busy && steam.account == nil { steam.disconnect() }
         }
+    }
+
+    private var webButton: some View {
+        Button {
+            password = ""
+            webLogin = true
+        } label: {
+            Label("Steam web girişi",systemImage:"safari")
+        }
+        .accessibilityHint("Resmî Steam giriş sayfasını Safari’de açar.")
     }
 
     private var credentials: some View {
@@ -105,6 +121,9 @@ struct SteamPanel: View {
                 password = ""
                 steam.connect(.qr,expected:profile,remember:remember)
             }
+            webButton
+            Text("Web girişi Steam mağazasını açar. Uygulamanın oyun bağlantısı için QR veya aşağıdaki hesap girişi gerekir.")
+                .font(.caption).foregroundStyle(.secondary)
             TextField("Steam hesap adı",text:$user).textContentType(.username)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
             SecureField("Şifre",text:$password).textContentType(.password)
@@ -127,6 +146,15 @@ struct SteamPanel: View {
             } catch { message = "Oyun alınamadı. App ID ve bağlantını kontrol et." }
         }
     }
+}
+
+// Safari owns sign-in, cookies and navigation. The app cannot read the web session.
+private struct SteamWebLogin: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        SFSafariViewController(url:URL(string:"https://store.steampowered.com/login/")!)
+    }
+
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
 
 private struct QRCode: View {

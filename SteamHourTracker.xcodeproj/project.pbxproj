@@ -77,8 +77,8 @@
     INFOPLIST_KEY_UILaunchScreen_Generation = YES;
     INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
     INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
-    CURRENT_PROJECT_VERSION = 2;
-    MARKETING_VERSION = 0.2.0;
+    CURRENT_PROJECT_VERSION = 3;
+    MARKETING_VERSION = 0.2.1;
     }; name = Debug; };
   A0000000000000000000000D = {isa = XCBuildConfiguration; buildSettings = {
     SDKROOT = iphoneos;
@@ -101,8 +101,8 @@
     INFOPLIST_KEY_UILaunchScreen_Generation = YES;
     INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
     INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
-    CURRENT_PROJECT_VERSION = 2;
-    MARKETING_VERSION = 0.2.0;
+    CURRENT_PROJECT_VERSION = 3;
+    MARKETING_VERSION = 0.2.1;
     }; name = Release; };
  };
  rootObject = A00000000000000000000001;
