@@ -15,6 +15,7 @@ struct Dashboard: View {
     @State var sessions = Sessions(Device.restore())
     @State var savedBrightness: CGFloat?
     @State var nativeSheet = false
+    @State var steam = SteamEngine()
     @State var diskError = false
     #else
     @State var sessions = Sessions(.example)
@@ -29,16 +30,33 @@ struct Dashboard: View {
         #if NATIVE_IOS
         live.preferredColorScheme(.dark)
             .sheet(isPresented: $nativeSheet) {
-                SteamPanel(profile: sessions.tracker.profile) { result, profile in
-                    update { state in
-                        state.tracker.merge(result)
-                        if let profile { state.tracker.profile = profile }
+                SteamPanel(steam:steam,profile:sessions.tracker.profile) { game in
+                    update { $0.tracker.merge([game]) }
+                }
+            }
+            .onChange(of: steam.revision) { _,_ in
+                if let account = steam.account {
+                    update {
+                        $0.tracker.profile = account
+                        $0.tracker.merge(steam.library)
                     }
-                    nativeSheet = false
+                }
+            }
+            .onChange(of: steam.enabled) { _,_ in
+                update { $0.pauseAll() }
+            }
+            .task(id: sessions.nextDeadline) {
+                // Stop at the new deadline even if a running goal is edited during a session.
+                if let next = sessions.nextDeadline {
+                    do { try await Task.sleep(for:.seconds(max(0.01,next - Device.uptime))) }
+                    catch { return }
+                    if !Task.isCancelled { update { _ in } }
                 }
             }
             .onChange(of: phase) { _, next in
                 if next != .active {
+                    // Steam Guard may briefly take focus during sign-in.
+                    if steam.account != nil { steam.disconnect("Ön plan oturumu durdu. Yeniden bağlan.") }
                     update { $0.pauseAll() }
                     setNight(false)
                 } else { update { _ in } }
@@ -48,6 +66,7 @@ struct Dashboard: View {
                 if empty && night { setNight(false) }
             }
             .onDisappear {
+                steam.disconnect()
                 update { $0.pauseAll() }
                 setNight(false)
                 UIApplication.shared.isIdleTimerDisabled = false
@@ -104,12 +123,14 @@ struct Dashboard: View {
         change(&copy)
         sessions = copy
         #if NATIVE_IOS
+        if steam.enabled { steam.setGames(Set(copy.anchors.keys)) }
         do { try Device.save(copy.tracker) } catch { diskError = true }
         #endif
     }
 
     func toggle(_ id: UInt32) {
         #if NATIVE_IOS
+        if steam.enabled && sessions.anchors[id] == nil && !steam.accepts(id) { return }
         let now = Device.uptime
         #else
         let now = Date.now.timeIntervalSince1970
@@ -210,6 +231,25 @@ struct Dashboard: View {
                 }.padding(.leading,20)
             }.frame(height:166).clipShape(RoundedRectangle(cornerRadius:21))
 
+            #if NATIVE_IOS
+            Button {
+                nativeSheet = true
+            } label: {
+                HStack(spacing:10) {
+                    Image(systemName:steam.account == nil ? "person.crop.circle" : "network")
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(steam.enabled ? "Steam modu" : (steam.account == nil ? "Steam’e bağlan" : "Yerel mod"))
+                            .font(.headline)
+                        Text(steam.submitting ? "Steam’e gönderiliyor…" : steam.message)
+                            .font(.caption).foregroundStyle(Color.muted)
+                    }
+                    Spacer()
+                    Image(systemName:"chevron.right")
+                }.padding(14).foregroundStyle(Color.ice)
+                    .background(RoundedRectangle(cornerRadius:16).fill(Color.panel))
+            }
+            #endif
+
             HStack(spacing:9) {
                 Text("Oyunlarım").font(.system(size:21,weight:.bold))
                 Text("\(shown.count)").font(.system(size:12,weight:.bold)).foregroundStyle(Color.muted)
@@ -235,7 +275,11 @@ struct Dashboard: View {
             }
             HStack(spacing:7) {
                 Image(systemName:"info.circle")
+                #if NATIVE_IOS
+                Text(steam.enabled ? "Sayaç yerel ölçümdür. Steam toplamını kütüphaneden kontrol et." : "Yerel sayaç Steam’e oyun bildirmez.")
+                #else
                 Text("Sayaçlar yalnızca bu cihazda çalışır.")
+                #endif
             }.font(.system(size:12)).foregroundStyle(Color.muted)
             .frame(maxWidth:.infinity)
         }

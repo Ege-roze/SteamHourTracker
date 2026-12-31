@@ -1,90 +1,149 @@
 #if NATIVE_IOS
 import SwiftUI
+import CoreImage
+import CoreImage.CIFilterBuiltins
 
 struct SteamPanel: View {
+    let steam: SteamEngine
     let profile: String?
-    let save: ([Game], String?) -> Void
+    let save: (Game) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
     @State private var appID = ""
-    @State private var steamID = ""
-    @State private var key = ""
+    @State private var user = ""
+    @State private var password = ""
+    @State private var code = ""
+    @State private var remember = false
     @State private var message = ""
     @State private var task: Task<Void,Never>?
-
-    enum Request { case game, library, diagnosis }
+    @State private var warning = false
 
     var body: some View {
         NavigationStack {
             Form {
-                if !message.isEmpty || task != nil {
-                    Section {
-                        if task != nil { ProgressView("Steam’e bağlanılıyor…") }
-                        else { Text(message) }
-                    }
-                }
                 Section {
-                    TextField("App ID · Ör. 730", text:$appID).keyboardType(.numberPad)
-                    Button("Oyunu bul ve ekle") { run(.game) }
-                        .disabled(appID.isEmpty || task != nil)
-                } header: { Text("Tek oyun") } footer: {
-                    Text("Steam mağazasından adı alınır ve yerel sayaç oluşturulur. Giriş gerekmez.")
-                }
-
-                Section {
-                    if let profile {
-                        Text("SteamID64 · " + profile)
+                    Text(steam.message)
+                    if let account = steam.account {
+                        Text("SteamID64 · " + account).font(.caption).textSelection(.enabled)
+                        if steam.enabled {
+                            Button("Steam modunu kapat") { steam.disable() }
+                        } else {
+                            Button("Steam modunu aç") { warning = true }
+                                .disabled(steam.busy || steam.submitting || steam.library.isEmpty)
+                            Button("Oyun ve süreleri yenile") { steam.refresh() }.disabled(steam.busy)
+                        }
+                        Button("Bağlantıyı kes") { steam.disconnect() }
+                    } else if steam.busy {
+                        if let url = steam.qr {
+                            QRCode(value:url).privacySensitive()
+                        }
+                        if steam.codeType != nil {
+                            SecureField("5 karakterli kod",text:$code)
+                                .textContentType(.oneTimeCode).autocorrectionDisabled()
+                            Button("Onayla") { steam.submit(code); code = "" }.disabled(code.isEmpty)
+                        } else { ProgressView() }
+                        Button("İptal",role:.cancel) { steam.disconnect(); code = "" }
+                    } else if steam.canResume {
+                        Button("Kayıtlı oturuma bağlan") {
+                            steam.connect(.saved,expected:profile,remember:steam.hasSaved)
+                        }
                     } else {
-                        TextField("SteamID64 · 17 hane",text:$steamID).keyboardType(.numberPad)
+                        credentials
                     }
-                    SecureField("Kişisel Web API anahtarı",text:$key)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button(profile == nil ? "Kütüphaneyi içe aktar" : "Steam sürelerini güncelle") { run(.library) }
-                        .disabled(key.isEmpty || (profile == nil && steamID.isEmpty) || task != nil)
-                } header: { Text("Kendi hesabım · isteğe bağlı") } footer: {
-                    Text("Anahtar yalnızca api.steampowered.com adresine gönderilir ve kaydedilmez. Steam şifreni girme. Bu sürüm tek profil destekler. İçe aktarılan oyunları Kütüphane’den seçebilirsin.")
+                    if steam.canResume && !steam.busy {
+                        Button("Çıkış yap ve oturumu unut",role:.destructive) { steam.forget() }
+                    }
+                } header: { Text("Steam hesabı") } footer: {
+                    if steam.account != nil {
+                        Text("Oyunlarını Kütüphane’den ana ekrana ekle. Steam modu yalnızca ön planda çalışır. Oyun süresini Steam belirler.")
+                    } else {
+                        Text("QR için kodu Steam Guard ile başka bir ekrandan tara. Tek telefonda hesap adını ve şifreni kullan. Giriş doğrudan Valve sunucularına yapılır. Steam Guard onayından sonra buraya dön.")
+                    }
                 }
-
-                Section {
-                    Button("Bağlantıyı test et") { run(.diagnosis) }.disabled(task != nil)
-                } footer: {
-                    Text("Steam bağlantı dizinini ve WebSocket yanıtını sınar. Oturum açmaz, oyun durumunu değiştirmez.")
+                if !steam.busy {
+                    Section {
+                        TextField("App ID · Ör. 730", text:$appID).keyboardType(.numberPad)
+                        Button("Mağazada bul ve ekle") { lookup() }
+                            .disabled(appID.isEmpty || task != nil)
+                        if task != nil { ProgressView() }
+                        if !message.isEmpty { Text(message) }
+                    } header: { Text("Tek oyun") } footer: {
+                        Text("Mağazadan eklenen oyunlar için yerel sayaç kullanılabilir. Steam modunda yalnızca giriş yapılan hesabın kütüphanesi geçerlidir.")
+                    }
                 }
             }
             .navigationTitle("Steam")
             .toolbar {
-                ToolbarItem(placement:.cancellationAction) { Button("Kapat") { dismiss() } }
+                ToolbarItem(placement:.cancellationAction) {
+                    Button("Kapat") { dismiss() }
+                }
+            }
+            .alert("Steam modunu aç?",isPresented:$warning) {
+                Button("Vazgeç",role:.cancel) {}
+                Button("Aç",role:.destructive) { steam.enable(); dismiss() }
+            } message: {
+                Text("Başlattığın oyunlar çalıştırılmadan Steam’e bildirilir. Bu işlem Steam Abonelik Sözleşmesi 4.C ile çelişebilir ve hesap kısıtlamasına yol açabilir. Steam süre yazmayı garanti etmez.")
             }
         }
-        .onDisappear { task?.cancel(); key = "" }
+        .overlay {
+            if phase != .active { Color.black.ignoresSafeArea() }
+        }
+        .onDisappear {
+            task?.cancel()
+            password = ""
+            code = ""
+            if steam.busy && steam.account == nil { steam.disconnect() }
+        }
     }
 
-    private func run(_ request: Request) {
-        let account = profile ?? steamID.trimmingCharacters(in:.whitespacesAndNewlines)
-        let token = request == .library ? key.trimmingCharacters(in:.whitespacesAndNewlines) : ""
-        if request == .library { key = "" }
+    private var credentials: some View {
+        Group {
+            Toggle("Oturumu bu iPhone’da hatırla",isOn:$remember)
+            Text("Hatırlamayı seçersen oturum anahtarı ve hesap bilgisi yalnızca bu cihazın Keychain’inde saklanır. Parola ve doğrulama kodu kaydedilmez.")
+                .font(.caption).foregroundStyle(.secondary)
+            Button("QR kodu oluştur") {
+                password = ""
+                steam.connect(.qr,expected:profile,remember:remember)
+            }
+            TextField("Steam hesap adı",text:$user).textContentType(.username)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            SecureField("Şifre",text:$password).textContentType(.password)
+            Button("Steam ile giriş yap") {
+                let name = user.trimmingCharacters(in:.whitespacesAndNewlines)
+                steam.connect(.password(name,password),expected:profile,remember:remember)
+                password = ""
+            }.disabled(user.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || password.isEmpty)
+        }
+    }
+
+    private func lookup() {
         task = Task { @MainActor in
             defer { task = nil }
             do {
-                switch request {
-                case .game:
-                    let game = try await SteamClient.lookup(appID.trimmingCharacters(in:.whitespacesAndNewlines))
-                    try Task.checkCancellation()
-                    save([game],nil)
-                case .library:
-                    let games = try await SteamClient.library(id:account,key:token)
-                    try Task.checkCancellation()
-                    guard !games.isEmpty else { message = "Bu profilde görünen oyun yok."; return }
-                    save(games,account)
-                case .diagnosis:
-                    message = try await SteamClient.diagnose()
-                }
-            } catch SteamDataError.invalidID { message = "Kimlik numarasını kontrol et." }
-            catch SteamDataError.noGame { message = "Mağazada bu App ID için bir oyun bulunamadı." }
-            catch SteamDataError.privateLibrary { message = "Kütüphane görünmüyor. Profilin oyun gizliliğini kontrol et." }
-            catch SteamDataError.invalidKey { message = "Steam Web API anahtarını ve erişim iznini kontrol et." }
-            catch SteamDataError.noEndpoint { message = "Uygun Steam sunucusu bulunamadı." }
-            catch { message = "Steam yanıtı alınamadı. Bağlantını kontrol edip tekrar dene." }
+                let game = try await SteamClient.lookup(appID.trimmingCharacters(in:.whitespacesAndNewlines))
+                try Task.checkCancellation()
+                save(game)
+                dismiss()
+            } catch { message = "Oyun alınamadı. App ID ve bağlantını kontrol et." }
         }
+    }
+}
+
+private struct QRCode: View {
+    let value: String
+    private var image: CGImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(value.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else { return nil }
+        return CIContext().createCGImage(output,from:output.extent)
+    }
+    var body: some View {
+        if let image {
+            Image(decorative:image,scale:1).interpolation(.none).resizable()
+                .scaledToFit().frame(maxWidth:240).padding(22).background(.white)
+                .frame(maxWidth:.infinity).accessibilityLabel("Steam Guard giriş QR kodu")
+        } else { Text("QR kodu oluşturulamadı.") }
     }
 }
 #endif

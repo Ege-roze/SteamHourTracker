@@ -83,7 +83,10 @@ extension Tracker {
         for game in gamesToAdd where game.id > 0 {
             if let index = indices[game.id] {
                 games[index].title = game.title
-                if let minutes = game.steamMinutes { games[index].steamMinutes = minutes }
+                if let minutes = game.steamMinutes {
+                    games[index].previousSteamMinutes = games[index].steamMinutes
+                    games[index].steamMinutes = minutes
+                }
                 if game.pinned { games[index].pinned = true }
             } else {
                 indices[game.id] = games.count

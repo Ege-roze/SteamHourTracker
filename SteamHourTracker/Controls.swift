@@ -84,6 +84,11 @@ extension Dashboard {
                 Text("Bu hafta · " + duration(weekly)).foregroundStyle(Color.muted)
                 if let minutes = game.steamMinutes {
                     Text("Steam toplamı · " + duration(minutes * 60)).foregroundStyle(Color.muted)
+                    if let old = game.previousSteamMinutes {
+                        let difference = minutes - old
+                        Text("Son iki Steam okuması · " + (difference > 0 ? "+" : "") + String(difference) + " dk")
+                            .font(.caption).foregroundStyle(Color.muted)
+                    }
                 }
             }.padding(18).background(RoundedRectangle(cornerRadius:16).fill(Color.panel))
             HStack {
@@ -109,6 +114,10 @@ extension Dashboard {
                     }
                 }
             }
+            #if NATIVE_IOS
+            Text(steam.enabled ? "Steam modu · " + steam.message : "Yerel mod · Steam’e oyun bildirilmez.")
+                .font(.caption).foregroundStyle(Color.muted)
+            #endif
             if !game.pinned {
                 action("Ana sayfaya ekle",icon:"plus",primary:true) {
                     update { $0.edit(game.id,pinned:true) }
@@ -158,8 +167,12 @@ extension Dashboard {
                 navigate(0)
             }
             #endif
+            #if NATIVE_IOS
+            Link("Steam Abonelik Sözleşmesi · 4.C", destination: URL(string:"https://store.steampowered.com/subscriber_agreement/#4")!)
+                .foregroundStyle(Color.ice)
+            #endif
             Text("Yerel süreler").font(.headline)
-            Text("Bu uygulama Steam’e oyun durumu göndermez. Her oyunun sayacı ayrı işler. Haftalık toplam pazartesi yenilenir ve aynı anda çalışan sayaçların sürelerini toplar.")
+            Text("Haftalık toplam pazartesi yenilenir. Aynı anda çalışan sayaçların süreleri toplanır. Steam’in gösterdiği toplam süre ayrı tutulur.")
                 .font(.subheadline).foregroundStyle(Color.muted)
         }
     }

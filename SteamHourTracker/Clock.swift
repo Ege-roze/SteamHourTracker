@@ -6,6 +6,7 @@ struct Game: Identifiable, Codable, Equatable {
     var goal = 3600
     var elapsed = 0
     var steamMinutes: Int?
+    var previousSteamMinutes: Int?
     var pinned = true
     var finished: Bool { goal > 0 && elapsed >= goal }
 
@@ -88,6 +89,16 @@ struct Sessions {
         guard let game = tracker.games.first(where: { $0.id == id }),
               game.pinned && !game.finished else { return }
         if anchors.removeValue(forKey: id) == nil { anchors[id] = now }
+    }
+
+    var nextDeadline: Double? {
+        var next: Double?
+        for (id, start) in anchors {
+            guard let game = tracker.games.first(where: { $0.id == id }), game.goal > 0 else { continue }
+            let end = start + Double(max(0,game.goal - game.elapsed))
+            next = min(end,next ?? end)
+        }
+        return next
     }
 
     mutating func pauseAll() { anchors.removeAll() }

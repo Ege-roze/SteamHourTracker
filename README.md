@@ -1,33 +1,38 @@
-# SteamHourTracker iOS · 0.1
+# SteamHourTracker iOS · 0.2
 
-Kişisel kullanım için Türkçe SwiftUI prototipi. Hedef cihaz iOS 26 çalıştıran iPhone SE (2022). Uygulama için kiralık sunucu veya açık bir PC gerekmez. Valve verilerine erişmek için internet gerekir.
+Türkçe SwiftUI istemcisi, iOS 26 ve iPhone SE (2022) için tasarlandı. iPhone, Valve sunucularına doğrudan bağlanır. Ayrı bir uygulama sunucusu gerekmez. Bu, gerçek cihazda ve kişisel hesapla henüz sınanmamış deneysel bir istemcidir.
 
-**Sayaç cihazda çalışır.** Uygulama Steam hesabına oyun etkinliği bildirmez. Sayaç başlatmak Steam’de süre veya kart kazandırmaz. Steam istemci girişi, Steam Guard, otomatik kart toplama ve kilit ekranında sürekli çalışma bu sürümde yoktur. [Steam Abonelik Sözleşmesi, bölüm 4.C](https://store.steampowered.com/subscriber_agreement/#4) sahte oynama süresini açıkça kapsar.
+**Hesap riski var.** [Steam Abonelik Sözleşmesi 4.C](https://store.steampowered.com/subscriber_agreement/#4), otomasyonla sahte oynama sürelerini yasaklar. Oyun çalıştırmadan etkinlik bildirmek hesap kısıtlamasına yol açabilir. Varsayılan yerel mod Steam’e oyun bildirmez. Steam modu her bağlantı sonrasında ayrıca onay ister. İstemcinin iletimi tamamlaması Steam’in etkinliği kabul ettiğini veya süre yazdığını kanıtlamaz.
 
-## Deneme
+## Giriş ve kullanım
 
-- Tarayıcı önizlemesi aynı Swift dosyalarının SwiftUI alt kümesiyle hazırlanan WebAssembly derlemesidir. Örnek veriler içerir. Yenileme değişiklikleri siler. Ağ istekleri, disk, parlaklık ve otomatik kilit denetimi yalnızca Xcode hedefinde etkinleşir.
-- Oyun kartının sağındaki düğme yerel sayacı başlatır veya duraklatır. Oyunun adına dokunarak hedefi değiştir veya sayacı sıfırla. Hedef 0 ise sayaç sınırsız çalışır. Diğer hedefler 1–10.080 dakika arasındadır.
-- Haftalık toplam pazartesi yerel saatle başlar. İki oyun beş dakika birlikte çalışırsa toplam on oyun dakikasıdır. Hedef sayacını sıfırlamak haftalık geçmişi değiştirmez.
-- Ay simgesi gece modunu açar. iPhone’da bu mod parlaklığı %4 seviyesine indirir ve ekranı dakikada bir yeniler. Çıkışta eski parlaklık geri yüklenir. En az bir sayaç çalışırken otomatik kilit engellenir. Odak kaybı veya ekran kilidi bütün sayaçları duraklatır. Devam etmek için yeniden başlat düğmesine dokun.
-- iOS sürümü boş açılır. Kütüphane → Steam’den oyun ekle altında App ID olarak 730 ile başla. Güncel Steam mağazası kullanılamazsa veya oyun kaldırılmışsa sorgu başarısız olabilir.
+1. iPhone sürümünde ana sayfada **Steam’e bağlan** seçeneğini aç. 0.1 sürümündeki kişisel API anahtarına artık gerek yok.
+2. Tek telefonda hesap adı ve parola girişini kullan. Steam Guard bildirimini onaylayıp uygulamaya dön veya istenen e-posta ya da mobil kodu gir. iOS uygulamayı askıya alırsa giriş zaman aşımına uğrayabilir. QR girişinde kodu kendi Steam Guard uygulamanla başka bir ekrandan tarayabilmen gerekir. QR kodunu, parolanı ve oturum bilgilerini başkalarıyla paylaşma.
+3. Hesap numaranı ve kütüphane sayısını doğrula. Kütüphane sekmesindeki artı işaretiyle oyun seç. Oyun adına dokunarak 1–10.080 dakika arası hedef belirle. Sıfır hedef sınırsızdır.
+4. Yerel sayaç ile Steam modu ayrıdır. Mod değişikliği sayaçları duraklatır. Steam modunda sadece bağlı hesabın kütüphanesinden gelen oyunlar seçilebilir. Duraklatma, hedef tamamlama ve listeden çıkarma etkin listeyi günceller. Başka cihazda oynama engeli gelirse bağlantı kapanır. Uygulama diğer cihazın oturumunu zorla sonlandırmaz.
+5. Sayacı durdurduktan sonra **Steam modunu kapat** ve **Oyun ve süreleri yenile** ile Valve’dan güncel değerleri iste. Oyun ayrıntılarında yerel sayaç, Steam toplamı ve varsa son iki okuma arasındaki dakika farkı ayrı görünür. Steam gecikmeli güncelleyebilir. Fark başka cihazlardaki süreleri de kapsayabilir.
+6. **Bağlantıyı kes** yeniden bağlantı için bellekteki oturum anahtarını korur. **Çıkış yap ve oturumu unut** bellekteki ve Keychain’deki yerel oturum bilgisini siler. Valve tarafındaki tüm cihaz oturumlarını iptal etmez. Yerel oyun ve hedef geçmişi korunur. Bu sürüm tek profil içindir ve farklı SteamID ile verileri birleştirmez.
 
-## Steam bağlantısı
+## Veri güvenliği ve sınırlar
 
-Ayarlar → Bağlantı ve kütüphane → Bağlantıyı test et, Valve sunucu dizinini okur ve en fazla iki WebSocket adresine sırayla ping gönderir. Yanıt alınması yalnızca ağ düzeyinde erişimi doğrular.
+- Giriş ekranı yalnızca NATIVE_IOS derlemesinde vardır. WebAssembly önizlemesi örnek verilerle çalışır. Önizlemeye kimlik bilgisi girilmez.
+- Parola, Steam’in verdiği açık anahtarla Apple Security üzerinden şifrelenir. WebSocket bağlantısı TLS kullanır. Parola ve kod diske yazılmaz. Hatırlama seçeneği açıkken hesap adı, SteamID ve yenileme anahtarı cihaz kilidi açıkken erişilebilir, bu cihaza özel Keychain kaydına yazılır. Bu uygulama Valve tarafından yayımlanmamıştır.
+- Kütüphane, SteamID, hedefler ve süreler uygulama dizininde dosya korumalı JSON biçiminde saklanır. Haftalık süre yerel pazartesi başlar ve eşzamanlı oyunları ayrı ayrı toplar. Etkin sayacın durumu yaklaşık dakikada bir kaydedilir. Beklenmedik kapanışta son kayıt sonrası süre kaybolabilir.
+- Sayaç etkin olduğunda otomatik kilit engellenir. Ay simgesi parlaklığı düşürür. Gece modunda ekran her dakika yenilenir, süre hedefi için ayrı bir zamanlayıcı kullanılır. Odak kaybı, kilit veya arka plana geçiş aktif oyun oturumunu sonlandırır. Sürekli arka plan çalışması ve otomatik yeniden giriş yoktur.
+- Hesap açıkken bağlantı kesilirse Steam modunun kapanması ve sayacın duraklaması beklenir. Ağ kopması sunucu yanıt süresi dolana kadar fark edilmeyebilir.
 
-İsteğe bağlı tek profil aktarımı [GetOwnedGames](https://partner.steamgames.com/doc/webapi/IPlayerService#GetOwnedGames) kullanır. Yalnızca kendi SteamID64 bilgin ve kişisel Web API anahtarınla, doğrudan iPhone’da kullan. Steam şifreni girme. Anahtar URL’ye yazılmaz, HTTP üst bilgisinde Valve’a iletilir ve diske kaydedilmez. Her güncellemede tekrar gerekir. Steam’in döndürdüğü toplam dakikalar son içe aktarma anına aittir. Gizlilik ayarları sonucu etkileyebilir. İlk başarılı içe aktarma o profili seçer. Birden fazla profil ve profil değiştirme desteği henüz yoktur.
+## Derleme
 
-Profil numarası, oyun listesi ve sayaçlar uygulama dizininde korumalı JSON dosyasında tutulur. Yazma işlemleri durum değişimlerinde ve etkin sayaç varken yaklaşık dakikada bir yapılır. Beklenmedik kapanış son kayıttan sonraki süreyi kaybettirebilir. Yeniden açılışta sayaçlar duraklatılmıştır.
+Xcode 26 veya daha güncel bir sürümle SteamHourTracker.xcodeproj dosyasını aç. Hedefte kişisel imzalama ekibi ve benzersiz Bundle Identifier seç. Debug ve Release için NATIVE_IOS tanımlıdır. iPhone’u seçip Run ile kur. Harici Swift paketi yoktur.
 
-## Derleme ve kontroller
+Tam kaynak paketinde Swift 6 ile `sh Tests/test.sh` çalıştırılır. GitHub Actions iş akışı elle tetiklenir. macOS üzerinde kontrolleri çalıştırır, Xcode ile iPhone için imzasız bir IPA oluşturmayı dener. Kurulum için imza gerekir. Dar kapsamlı Xcode ZIP’i uygulama kaynaklarını, projeyi ve lisansı içerir.
 
-Xcode 26 veya yenisiyle SteamHourTracker.xcodeproj dosyasını aç. SteamHourTracker hedefinde kendi imzalama ekibini ve benzersiz Bundle Identifier değerini seç. NATIVE_IOS koşulu Debug ve Release için tanımlıdır. Aygıtı seçip Run ile kur. Bağımlılık yoktur.
+## Doğrulama
 
-Tam geliştirme deposunda Swift 6 ile `sh Tests/test.sh` çalıştırılabilir. GitHub Actions iş akışı yalnızca elle tetiklenir. macOS üzerinde kontrolleri çalıştırır, iPhone için imzasız bir IPA üretmeyi dener. Cihaza kurmak için imza gerekir. Dar kapsamlı Xcode ZIP’inde yalnızca uygulama kaynakları, proje ve lisans bulunur.
+- SwiftUI önizleme derleyicisinde 21 veri ve sayaç kontrolü, 16 protokol kontrolü ve 9 sahte bağlantı kontrolü bulunur. Bu son grupta önizleme aracının desteklemediği Observation makroları test kopyasından çıkarılmıştır. Xcode projesi bu makroları kullanır.
+- Kimlik bilgisi içermeyen bir ağ kontrolünde gerçek Steam sunucusu ClientHello ve QR giriş başlangıcını kabul etti. Swift’in ürettiği iki istek bayt düzeyinde bu kontrolle karşılaştırıldı. Hiçbir QR kodu kaydedilmedi veya onaylanmadı.
+- Xcode derlemesi, Apple Keychain, Apple Security ile giriş, Steam Guard, hesaba özel kütüphane, gerçek oyun bildirimi, süre değişimi, parlaklık ve pil tüketimi cihazda doğrulanmadı.
 
-Bu aşamada SwiftUI önizlemesi, süre kontrolleri ve yanıt ayrıştırma denendi. Xcode derlemesi, gerçek hesap içe aktarma, parlaklık geri yükleme, bellek ve pil ölçümü iPhone’da doğrulanmalıdır. Denemede bir dakikalık hedef, iki eşzamanlı oyun, arka plana geçiş, uygulamayı yeniden açma ve gece modunda hedefe ulaşma senaryolarını kullan.
+## Başvurular
 
-## Windows sürümüyle ilişki
-
-[Ege-roze/SteamHourTracker](https://github.com/Ege-roze/SteamHourTracker/tree/fa7f44ca97d0b53de6d6652348b07f823df33c49) projesinin SteamWorker, Form1.Progress ve WeeklyPlaytime davranışları referans alındı. Windows sürümündeki alt işlemler, yerel DLL ve kayıt defteri erişimi iPhone’a taşınamaz. iOS prototipi geçen süreyi cihazın monotonik saatinden ölçer. Masaüstü uygulamasındaki Steam bağlantısı bu ölçümün parçası değildir.
+Windows projesi [SteamHourTracker](https://github.com/Ege-roze/SteamHourTracker/tree/fa7f44ca97d0b53de6d6652348b07f823df33c49). Protokol için [SteamDatabase mesaj tanımları](https://github.com/SteamDatabase/Protobufs/tree/b0fca8f/steam) ve [SteamKit istemci akışı](https://github.com/SteamRE/SteamKit/tree/2695acd/SteamKit2/SteamKit2/Steam) incelendi. Swift kodu kendi sınırlı ileti kodlayıcısını kullanır. Valve bu protokolü değiştirebilir.
