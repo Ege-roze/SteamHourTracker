@@ -25,7 +25,7 @@ Türkçe SwiftUI istemcisi, iOS 26 ve iPhone SE (2022) için tasarlandı. iPhone
 
 Xcode 26 veya daha güncel bir sürümle SteamHourTracker.xcodeproj dosyasını aç. Hedefte kişisel imzalama ekibi ve benzersiz Bundle Identifier seç. Debug ve Release için NATIVE_IOS tanımlıdır. iPhone’u seçip Run ile kur. Harici Swift paketi yoktur.
 
-Tam kaynak paketinde Swift 6 ile `sh Tests/test.sh` çalıştırılır. GitHub Actions iş akışı elle tetiklenir. macOS üzerinde kontrolleri çalıştırır, Xcode ile iPhone için imzasız bir IPA oluşturmayı dener. Kurulum için imza gerekir. Dar kapsamlı Xcode ZIP’i uygulama kaynaklarını, projeyi ve lisansı içerir.
+Tam kaynak paketinde Swift 6 ile `sh Tests/test.sh` çalıştırılır. GitHub Actions iş akışı ios-build dalına gönderimde otomatik tetiklenir. Ana dalda mevcutsa elle de başlatılabilir. macOS üzerinde kontrolleri çalıştırır, Xcode ile iPhone için imzasız bir IPA oluşturmayı dener. Kurulum için imza gerekir. Dar kapsamlı Xcode ZIP’i uygulama kaynaklarını, projeyi ve lisansı içerir.
 
 ## Doğrulama
 

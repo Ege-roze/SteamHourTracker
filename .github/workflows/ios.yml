@@ -1,6 +1,8 @@
 name: iOS 26
 on:
   workflow_dispatch:
+  push:
+    branches: [ios-build]
 permissions:
   contents: read
 jobs:
@@ -17,13 +19,15 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
           xcodebuild -project SteamHourTracker.xcodeproj -scheme SteamHourTracker \
             -configuration Release -destination 'generic/platform=iOS' \
-            -derivedDataPath .build/ios CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath .build/ios CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build
           mkdir Payload
           ditto .build/ios/Build/Products/Release-iphoneos/SteamHourTracker.app Payload/SteamHourTracker.app
           plutil -lint Payload/SteamHourTracker.app/Info.plist
-          ditto -c -k --keepParent Payload SteamHourTracker-unsigned.ipa
+          /usr/bin/zip -q -r -y SteamHourTracker-unsigned.ipa Payload
+          python3 Tests/check_ipa.py SteamHourTracker-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: SteamHourTracker-unsigned
