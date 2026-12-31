@@ -1,0 +1,32 @@
+name: iOS 26
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Swift models
+        run: sh Tests/test.sh
+      - name: Build for iPhone without signing
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project SteamHourTracker.xcodeproj -scheme SteamHourTracker \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath .build/ios CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload
+          ditto .build/ios/Build/Products/Release-iphoneos/SteamHourTracker.app Payload/SteamHourTracker.app
+          plutil -lint Payload/SteamHourTracker.app/Info.plist
+          ditto -c -k --keepParent Payload SteamHourTracker-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SteamHourTracker-unsigned
+          path: SteamHourTracker-unsigned.ipa
+          retention-days: 5
+          if-no-files-found: error
